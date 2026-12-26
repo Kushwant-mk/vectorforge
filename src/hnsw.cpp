@@ -4,7 +4,6 @@
 #include <functional>
 #include <queue>
 #include <stdexcept>
-#include <unordered_set>
 
 HNSW::HNSW(size_t dim, Metric metric, size_t M, size_t efConstruction)
     : dim_(dim), M_(M), efConstruction_(efConstruction), metric_(metric) {}
@@ -38,7 +37,12 @@ int HNSW::randomLevel() {
 std::vector<HNSW::Pair> HNSW::searchLayer(const float* q, int entry,
                                           size_t ef, int layer) const {
     auto dist = [&](int i) { return distance(q, &data_[i * dim_]); };
-    std::unordered_set<int> visited{entry};
+    visited_.resize(ids_.size(), 0);
+    if (++stamp_ == 0) {  // counter wrapped around: reset the marks
+        std::fill(visited_.begin(), visited_.end(), 0);
+        stamp_ = 1;
+    }
+    visited_[entry] = stamp_;
     std::priority_queue<Pair, std::vector<Pair>, std::greater<Pair>> toVisit;
     std::priority_queue<Pair> best;
     float first = dist(entry);
@@ -51,7 +55,8 @@ std::vector<HNSW::Pair> HNSW::searchLayer(const float* q, int entry,
         if (d > best.top().first && best.size() >= ef) break;
 
         for (int nb : links_[node][layer]) {
-            if (!visited.insert(nb).second) continue;
+            if (visited_[nb] == stamp_) continue;  // already seen
+            visited_[nb] = stamp_;
             float nd = dist(nb);
             if (best.size() < ef || nd < best.top().first) {
                 toVisit.push({nd, nb});

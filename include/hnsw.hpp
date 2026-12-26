@@ -29,4 +29,8 @@ private:
     int entry_ = -1;
     int maxLevel_ = -1;
     std::mt19937 rng_{42};  // fixed seed: reproducible results
+
+    // node i was visited in the current search if visited_[i] == stamp_
+    mutable std::vector<uint32_t> visited_;
+    mutable uint32_t stamp_ = 0;
 };
