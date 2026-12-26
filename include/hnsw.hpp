@@ -1,0 +1,32 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <random>
+#include <utility>
+#include <vector>
+#include "vector_store.hpp"  // for Metric
+
+class HNSW {
+public:
+    HNSW(size_t dim, Metric metric, size_t M = 16, size_t efConstruction = 200);
+    void add(uint64_t id, const std::vector<float>& v);
+    std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
+                                                   size_t k, size_t efSearch) const;
+    size_t size() const;
+
+private:
+    using Pair = std::pair<float, int>;  // (distance, node)
+
+    float distance(const float* a, const float* b) const;
+    int randomLevel();
+    std::vector<Pair> searchLayer(const float* q, int entry, size_t ef, int layer) const;
+
+    size_t dim_, M_, efConstruction_;
+    Metric metric_;
+    std::vector<float> data_;
+    std::vector<uint64_t> ids_;
+    std::vector<std::vector<std::vector<int>>> links_;  // [node][layer]
+    int entry_ = -1;
+    int maxLevel_ = -1;
+    std::mt19937 rng_{42};  // fixed seed: reproducible results
+};

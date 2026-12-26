@@ -1,0 +1,105 @@
+#include "hnsw.hpp"
+#include <cmath>
+#include <functional>
+#include <queue>
+#include <stdexcept>
+#include <unordered_set>
+
+HNSW::HNSW(size_t dim, Metric metric, size_t M, size_t efConstruction)
+    : dim_(dim), M_(M), efConstruction_(efConstruction), metric_(metric) {}
+
+size_t HNSW::size() const { return ids_.size(); }
+
+static void normalise(std::vector<float>& x) {
+    float sum = 0;
+    for (float val : x) sum += val * val;
+    float len = std::sqrt(sum);
+    if (len > 0)
+        for (float& val : x) val /= len;
+}
+
+float HNSW::distance(const float* a, const float* b) const {
+    float d = 0;
+    if (metric_ == Metric::L2) {
+        for (size_t j = 0; j < dim_; j++) d += (a[j] - b[j]) * (a[j] - b[j]);
+        return d;
+    }
+    for (size_t j = 0; j < dim_; j++) d -= a[j] * b[j];
+    return metric_ == Metric::Cosine ? d + 1 : d;
+}
+
+int HNSW::randomLevel() {
+    std::uniform_real_distribution<double> uni(0.0, 1.0);
+    double u = 1.0 - uni(rng_);  // in (0, 1], so log is safe
+    return static_cast<int>(-std::log(u) / std::log(static_cast<double>(M_)));
+}
+
+std::vector<HNSW::Pair> HNSW::searchLayer(const float* q, int entry,
+                                          size_t ef, int layer) const {
+    auto dist = [&](int i) { return distance(q, &data_[i * dim_]); };
+    std::unordered_set<int> visited{entry};
+    std::priority_queue<Pair, std::vector<Pair>, std::greater<Pair>> toVisit;
+    std::priority_queue<Pair> best;
+    float first = dist(entry);
+    toVisit.push({first, entry});
+    best.push({first, entry});
+
+    while (!toVisit.empty()) {
+        auto [d, node] = toVisit.top();
+        toVisit.pop();
+        if (d > best.top().first && best.size() >= ef) break;
+
+        for (int nb : links_[node][layer]) {
+            if (!visited.insert(nb).second) continue;
+            float nd = dist(nb);
+            if (best.size() < ef || nd < best.top().first) {
+                toVisit.push({nd, nb});
+                best.push({nd, nb});
+                if (best.size() > ef) best.pop();
+            }
+        }
+    }
+
+    std::vector<Pair> out;
+    while (!best.empty()) { out.push_back(best.top()); best.pop(); }
+    return {out.rbegin(), out.rend()};  // closest first
+}
+
+void HNSW::add(uint64_t id, const std::vector<float>& v) {
+    if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
+    std::vector<float> x = v;
+    if (metric_ == Metric::Cosine) normalise(x);
+
+    int node = static_cast<int>(ids_.size());
+    int level = randomLevel();
+    data_.insert(data_.end(), x.begin(), x.end());
+    ids_.push_back(id);
+    links_.emplace_back(level + 1);  // one empty list per layer
+
+    if (entry_ < 0) {  // first node
+        entry_ = node;
+        maxLevel_ = level;
+        return;
+    }
+
+    // TODO A (done): walk down the layers above the new node's level
+    int cur = entry_;
+    for (int layer = maxLevel_; layer > level; layer--) {
+        cur = searchLayer(x.data(), cur, 1, layer)[0].second;
+    }
+
+    // TODO B: for layers min(level, maxLevel_) down to 0:
+    //           found = searchLayer(x.data(), cur, efConstruction_, layer)
+    //           link node <-> the first M_ of found
+    //           trim any neighbour over the limit (2*M_ on layer 0, else M_)
+    //           cur = found[0].second
+    // TODO C: if level > maxLevel_, update entry_ and maxLevel_
+}
+
+std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q,
+                                                     size_t k, size_t efSearch) const {
+    // TODO: check size, normalise if Cosine, descend with ef = 1 to layer 1,
+    //       searchLayer on layer 0 with max(efSearch, k), return first k as (distance, ids_[node])
+    (void)q; (void)k; (void)efSearch;
+    return {};
+}
