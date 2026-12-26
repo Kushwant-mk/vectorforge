@@ -20,6 +20,7 @@ private:
     float distance(const float* a, const float* b) const;
     int randomLevel();
     std::vector<Pair> searchLayer(const float* q, int entry, size_t ef, int layer) const;
+    std::vector<int> selectNeighbours(const std::vector<Pair>& candidates, size_t m) const;
 
     size_t dim_, M_, efConstruction_;
     Metric metric_;

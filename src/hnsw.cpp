@@ -71,6 +71,24 @@ std::vector<HNSW::Pair> HNSW::searchLayer(const float* q, int entry,
     return {out.rbegin(), out.rend()};  // closest first
 }
 
+// Algorithm 4: take candidates closest first, and keep one only if it is closer
+// to the base node than to every neighbour already kept (spreads out the links)
+std::vector<int> HNSW::selectNeighbours(const std::vector<Pair>& candidates, size_t m) const {
+    std::vector<int> kept;
+    for (auto [d, c] : candidates) {
+        if (kept.size() >= m) break;
+        bool diverse = true;
+        for (int other : kept) {
+            if (distance(&data_[c * dim_], &data_[other * dim_]) < d) {
+                diverse = false;
+                break;
+            }
+        }
+        if (diverse) kept.push_back(c);
+    }
+    return kept;
+}
+
 void HNSW::add(uint64_t id, const std::vector<float>& v) {
     if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
     std::vector<float> x = v;
@@ -98,21 +116,18 @@ void HNSW::add(uint64_t id, const std::vector<float>& v) {
     for (int layer = std::min(level, maxLevel_); layer >= 0; layer--) {
         std::vector<Pair> found = searchLayer(x.data(), cur, efConstruction_, layer);
         size_t maxLinks = (layer == 0) ? 2 * M_ : M_;
-        size_t count = std::min(M_, found.size());
 
-        for (size_t i = 0; i < count; i++) {
-            int nb = found[i].second;
+        for (int nb : selectNeighbours(found, M_)) {
             links_[node][layer].push_back(nb);
             links_[nb][layer].push_back(node);  // link both ways
 
             std::vector<int>& list = links_[nb][layer];
-            if (list.size() > maxLinks) {  // keep only nb's closest links
+            if (list.size() > maxLinks) {  // too many: choose again from nb's point of view
                 std::vector<Pair> sorted;
                 for (int other : list)
                     sorted.push_back({distance(&data_[nb * dim_], &data_[other * dim_]), other});
                 std::sort(sorted.begin(), sorted.end());
-                list.clear();
-                for (size_t j = 0; j < maxLinks; j++) list.push_back(sorted[j].second);
+                list = selectNeighbours(sorted, maxLinks);
             }
         }
         cur = found[0].second;  // start point for the layer below
