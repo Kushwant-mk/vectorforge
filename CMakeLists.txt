@@ -16,3 +16,6 @@ target_link_libraries(vectorforge vf)
 
 add_executable(bench_bf bench/bench_bruteforce.cpp)
 target_link_libraries(bench_bf vf)
+
+add_executable(bench_hnsw bench/bench_hnsw.cpp)
+target_link_libraries(bench_hnsw vf)

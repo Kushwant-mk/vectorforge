@@ -122,8 +122,24 @@ void HNSW::add(uint64_t id, const std::vector<float>& v) {
 
 std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q,
                                                      size_t k, size_t efSearch) const {
-    // TODO: check size, normalise if Cosine, descend with ef = 1 to layer 1,
-    //       searchLayer on layer 0 with max(efSearch, k), return first k as (distance, ids_[node])
-    (void)q; (void)k; (void)efSearch;
-    return {};
+    if (q.size() != dim_) throw std::invalid_argument("wrong dimension");
+    std::vector<float> x = q;
+    if (metric_ == Metric::Cosine) normalise(x);
+    if (entry_ < 0) return {};  // empty index
+
+    // greedy walk down to layer 1
+    int cur = entry_;
+    for (int layer = maxLevel_; layer > 0; layer--) {
+        cur = searchLayer(x.data(), cur, 1, layer)[0].second;
+    }
+
+    // wider search on the bottom layer
+    size_t ef = std::max({efSearch, k, size_t(1)});
+    std::vector<Pair> found = searchLayer(x.data(), cur, ef, 0);
+
+    std::vector<std::pair<float, uint64_t>> out;
+    for (size_t i = 0; i < std::min(k, found.size()); i++) {
+        out.push_back({found[i].first, ids_[found[i].second]});
+    }
+    return out;
 }
