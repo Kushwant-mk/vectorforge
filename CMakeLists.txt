@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_library(vf src/vector_store.cpp src/hnsw.cpp)
+add_library(vf src/vector_store.cpp src/hnsw.cpp src/ivf.cpp)
 target_include_directories(vf PUBLIC include)
 target_compile_options(vf PUBLIC -Wall -Wextra -march=native)
 
@@ -22,3 +22,6 @@ target_link_libraries(bench_hnsw vf)
 
 add_executable(test_save_load tests/test_save_load.cpp)
 target_link_libraries(test_save_load vf)
+
+add_executable(bench_ivf bench/bench_ivf.cpp)
+target_link_libraries(bench_ivf vf)
