@@ -1,4 +1,5 @@
 #include "hnsw.hpp"
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <queue>
@@ -82,18 +83,41 @@ void HNSW::add(uint64_t id, const std::vector<float>& v) {
         return;
     }
 
-    // TODO A (done): walk down the layers above the new node's level
+    // A: walk down the layers above the new node's level
     int cur = entry_;
     for (int layer = maxLevel_; layer > level; layer--) {
         cur = searchLayer(x.data(), cur, 1, layer)[0].second;
     }
 
-    // TODO B: for layers min(level, maxLevel_) down to 0:
-    //           found = searchLayer(x.data(), cur, efConstruction_, layer)
-    //           link node <-> the first M_ of found
-    //           trim any neighbour over the limit (2*M_ on layer 0, else M_)
-    //           cur = found[0].second
-    // TODO C: if level > maxLevel_, update entry_ and maxLevel_
+    // B: connect the new node on each of its layers
+    for (int layer = std::min(level, maxLevel_); layer >= 0; layer--) {
+        std::vector<Pair> found = searchLayer(x.data(), cur, efConstruction_, layer);
+        size_t maxLinks = (layer == 0) ? 2 * M_ : M_;
+        size_t count = std::min(M_, found.size());
+
+        for (size_t i = 0; i < count; i++) {
+            int nb = found[i].second;
+            links_[node][layer].push_back(nb);
+            links_[nb][layer].push_back(node);  // link both ways
+
+            std::vector<int>& list = links_[nb][layer];
+            if (list.size() > maxLinks) {  // keep only nb's closest links
+                std::vector<Pair> sorted;
+                for (int other : list)
+                    sorted.push_back({distance(&data_[nb * dim_], &data_[other * dim_]), other});
+                std::sort(sorted.begin(), sorted.end());
+                list.clear();
+                for (size_t j = 0; j < maxLinks; j++) list.push_back(sorted[j].second);
+            }
+        }
+        cur = found[0].second;  // start point for the layer below
+    }
+
+    // C: a taller node becomes the new entry point
+    if (level > maxLevel_) {
+        entry_ = node;
+        maxLevel_ = level;
+    }
 }
 
 std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q,
