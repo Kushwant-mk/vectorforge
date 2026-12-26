@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <random>
+#include <string>
 #include <utility>
 #include <vector>
 #include "vector_store.hpp"  // for Metric
@@ -13,6 +14,8 @@ public:
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t efSearch) const;
     size_t size() const;
+    void save(const std::string& path) const;
+    static HNSW load(const std::string& path);
 
 private:
     using Pair = std::pair<float, int>;  // (distance, node)

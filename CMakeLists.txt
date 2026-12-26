@@ -19,3 +19,6 @@ target_link_libraries(bench_bf vf)
 
 add_executable(bench_hnsw bench/bench_hnsw.cpp)
 target_link_libraries(bench_hnsw vf)
+
+add_executable(test_save_load tests/test_save_load.cpp)
+target_link_libraries(test_save_load vf)

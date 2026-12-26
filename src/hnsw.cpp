@@ -1,8 +1,10 @@
 #include "hnsw.hpp"
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <functional>
 #include <queue>
+#include <sstream>
 #include <stdexcept>
 
 HNSW::HNSW(size_t dim, Metric metric, size_t M, size_t efConstruction)
@@ -162,4 +164,90 @@ std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q
         out.push_back({found[i].first, ids_[found[i].second]});
     }
     return out;
+}
+
+// helpers: raw binary read/write of plain values and vectors
+template <class T>
+static void writeValue(std::ofstream& out, const T& value) {
+    out.write(reinterpret_cast<const char*>(&value), sizeof(T));
+}
+
+template <class T>
+static void writeVector(std::ofstream& out, const std::vector<T>& v) {
+    writeValue<uint64_t>(out, v.size());
+    out.write(reinterpret_cast<const char*>(v.data()), v.size() * sizeof(T));
+}
+
+template <class T>
+static T readValue(std::ifstream& in) {
+    T value{};
+    if (!in.read(reinterpret_cast<char*>(&value), sizeof(T)))
+        throw std::runtime_error("index file is truncated");
+    return value;
+}
+
+template <class T>
+static std::vector<T> readVector(std::ifstream& in) {
+    std::vector<T> v(readValue<uint64_t>(in));
+    if (!in.read(reinterpret_cast<char*>(v.data()), v.size() * sizeof(T)))
+        throw std::runtime_error("index file is truncated");
+    return v;
+}
+
+static const uint32_t kMagic = 0x57534E48;  // "HNSW": identifies our files
+
+void HNSW::save(const std::string& path) const {
+    std::ofstream out(path, std::ios::binary);
+    if (!out) throw std::runtime_error("cannot write " + path);
+
+    writeValue(out, kMagic);
+    writeValue<uint64_t>(out, dim_);
+    writeValue<uint64_t>(out, M_);
+    writeValue<uint64_t>(out, efConstruction_);
+    writeValue<int32_t>(out, static_cast<int32_t>(metric_));
+    writeValue<int32_t>(out, entry_);
+    writeValue<int32_t>(out, maxLevel_);
+
+    // random generator state, so inserts after loading behave the same
+    std::ostringstream state;
+    state << rng_;
+    std::string s = state.str();
+    writeVector(out, std::vector<char>(s.begin(), s.end()));
+
+    writeVector(out, data_);
+    writeVector(out, ids_);
+    for (const auto& node : links_) {  // one node per id
+        writeValue<uint64_t>(out, node.size());
+        for (const auto& layer : node) writeVector(out, layer);
+    }
+    out.flush();
+    if (!out) throw std::runtime_error("failed while writing " + path);
+}
+
+HNSW HNSW::load(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("cannot open " + path);
+    if (readValue<uint32_t>(in) != kMagic)
+        throw std::runtime_error(path + " is not an HNSW index");
+
+    size_t dim = readValue<uint64_t>(in);
+    size_t M = readValue<uint64_t>(in);
+    size_t efConstruction = readValue<uint64_t>(in);
+    Metric metric = static_cast<Metric>(readValue<int32_t>(in));
+
+    HNSW index(dim, metric, M, efConstruction);
+    index.entry_ = readValue<int32_t>(in);
+    index.maxLevel_ = readValue<int32_t>(in);
+
+    std::vector<char> state = readVector<char>(in);
+    std::istringstream(std::string(state.begin(), state.end())) >> index.rng_;
+
+    index.data_ = readVector<float>(in);
+    index.ids_ = readVector<uint64_t>(in);
+    index.links_.resize(index.ids_.size());
+    for (auto& node : index.links_) {
+        node.resize(readValue<uint64_t>(in));
+        for (auto& layer : node) layer = readVector<int>(in);
+    }
+    return index;
 }
