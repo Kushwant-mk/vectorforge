@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -12,6 +13,14 @@ public:
     // learn the cluster centres with k-means (call once, before add)
     void train(const std::vector<std::vector<float>>& vectors, size_t iterations = 10);
     void add(uint64_t id, const std::vector<float>& v);
+    // bulk insertion, training the clusters first if needed
+    void addBatch(const std::vector<uint64_t>& ids, const std::vector<std::vector<float>>& vectors) {
+        if (ids.size() != vectors.size()) throw std::invalid_argument("ids and vectors differ in count");
+        for (const auto& v : vectors)  // check everything before changing anything
+            if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
+        if (centres_.empty()) train(vectors);  // first batch also builds the clusters
+        for (size_t i = 0; i < ids.size(); i++) add(ids[i], vectors[i]);
+    }
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t nprobe) const;
     size_t size() const;

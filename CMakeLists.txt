@@ -28,3 +28,6 @@ target_link_libraries(bench_all vf)
 
 add_executable(test_save_load tests/test_save_load.cpp)
 target_link_libraries(test_save_load vf)
+
+add_executable(test_bulk tests/test_bulk.cpp)
+target_link_libraries(test_bulk vf)
