@@ -14,6 +14,15 @@ public:
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t efSearch) const;
     size_t size() const;
+    size_t memoryBytes() const {  // vectors, ids, graph links and visit marks
+        size_t bytes = data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +
+                       visited_.capacity() * sizeof(uint32_t) + links_.capacity() * sizeof(links_[0]);
+        for (const auto& node : links_) {
+            bytes += node.capacity() * sizeof(std::vector<int>);
+            for (const auto& layer : node) bytes += layer.capacity() * sizeof(int);
+        }
+        return bytes;
+    }
     void save(const std::string& path) const;
     static HNSW load(const std::string& path);
 

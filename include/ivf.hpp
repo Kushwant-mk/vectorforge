@@ -15,6 +15,13 @@ public:
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t nprobe) const;
     size_t size() const;
+    size_t memoryBytes() const {  // centres, lists and (approximately) the id set
+        size_t bytes = centres_.capacity() * sizeof(float);
+        for (const auto& list : listData_) bytes += list.capacity() * sizeof(float);
+        for (const auto& list : listIds_) bytes += list.capacity() * sizeof(uint64_t);
+        bytes += seen_.bucket_count() * sizeof(void*) + seen_.size() * 2 * sizeof(void*);
+        return bytes;
+    }
 
 private:
     size_t nearestCentre(const float* v) const;

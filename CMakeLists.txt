@@ -20,8 +20,11 @@ target_link_libraries(bench_bf vf)
 add_executable(bench_hnsw bench/bench_hnsw.cpp)
 target_link_libraries(bench_hnsw vf)
 
-add_executable(test_save_load tests/test_save_load.cpp)
-target_link_libraries(test_save_load vf)
-
 add_executable(bench_ivf bench/bench_ivf.cpp)
 target_link_libraries(bench_ivf vf)
+
+add_executable(bench_all bench/bench_all.cpp)
+target_link_libraries(bench_all vf)
+
+add_executable(test_save_load tests/test_save_load.cpp)
+target_link_libraries(test_save_load vf)
