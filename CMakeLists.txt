@@ -13,3 +13,5 @@ target_compile_options(vf PUBLIC -Wall -Wextra -march=native)
 
 add_executable(vectorforge src/main.cpp)
 target_link_libraries(vectorforge vf)
+add_executable(bench_bf bench/bench_bruteforce.cpp)
+target_link_libraries(bench_bf vf)
