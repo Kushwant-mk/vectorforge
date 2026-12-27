@@ -62,12 +62,13 @@ k-means costs O(iterations * 50 * nlist * nlist * d). The IVF query estimate ass
 ## What the benchmarks show
 SIFT, 128 dimensions, L2, 1,000 queries, recall@10.
 
-- At 100,000 vectors HNSW reaches recall 0.979 at 0.39 ms; IVF reaches 0.975 at 1.30 ms; brute force takes 16.04 ms.
-- HNSW pays for this with a longer build: 132 s against 11 s for IVF, and 81 MB against 75 MB.
+- At 100,000 vectors HNSW (`efSearch=50`) reaches recall 0.979 at 0.50 ms; IVF (`nprobe=20`) reaches 0.975 at 1.57 ms; brute force takes 17.82 ms.
+- Near-exact recall costs more: HNSW reaches 0.996 at 1.23 ms, IVF 0.998 at 3.45 ms.
+- HNSW pays for this with a longer build: 144 s against 11 s for IVF, and 84 MB against 75 MB.
 - At 1,000 vectors an approximate index matters little: HNSW with `efSearch=200` is slower than brute force.
 - Raising `efSearch` or `nprobe` buys recall with latency.
 
-Full numbers are in `results/`.
+Latencies are from one machine and move between runs. Full numbers are in `results/`.
 
 ## Limitations
 - Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.

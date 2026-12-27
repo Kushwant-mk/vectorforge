@@ -7,6 +7,10 @@ A vector search engine written from scratch in C++17, built for ACM IIT Roorkee 
 - Exact (brute-force) Top-K search
 - HNSW with the diverse neighbour-selection heuristic, plus save/load
 - IVF with its own k-means
+- Bulk insertion; duplicate ids and wrong dimensions are rejected
+- Demo: search 20,000 machine learning papers by meaning
+
+Architecture, design decisions, complexity and limitations are in [DESIGN.md](DESIGN.md).
 
 ## Build (Linux / WSL)
 ```bash
@@ -21,12 +25,30 @@ wget ftp://ftp.irisa.fr/local/texmex/corpus/sift.tar.gz
 tar -xzf sift.tar.gz && cd ..
 ```
 
-## Run
+## Tests
 ```bash
-./build/test_save_load          # save/load test
-./build/bench_all 100000        # brute force vs HNSW vs IVF
-python3 bench/plot.py           # plots (needs matplotlib)
+./build/test_basic       # metrics, top-K edge cases, bad input
+./build/test_bulk        # bulk insert matches one-by-one insert
+./build/test_save_load   # saved index gives the same results
 ```
+
+## Benchmarks
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # needs python3-venv
+pip install matplotlib
+for n in 1000 10000 100000; do ./build/bench_all $n; done
+python3 bench/plot.py
+```
+
+## Demo: research paper search
+Uses the pretrained model `all-MiniLM-L6-v2` for embeddings (384 dimensions). The search itself is our HNSW index. Run from the repository root, in the same environment.
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install sentence-transformers datasets
+python3 app/prepare.py   # download and embed 20,000 papers (once)
+python3 app/search.py    # type a question
+```
+The first search run builds the index and saves it in `data/papers/`.
 
 ## Usage
 ```cpp
@@ -37,12 +59,16 @@ index.save("index.bin");
 auto loaded = HNSW::load("index.bin");
 ```
 
-## Results (SIFT, 100,000 vectors, 1,000 queries)
-| Method | Recall@10 | Latency (ms) | Speedup |
-|---|---|---|---|
-| Brute force | 1.000 | 16.04 | 1x |
-| HNSW (efSearch=50) | 0.979 | 0.39 | 41x |
-| IVF (nprobe=20) | 0.975 | 1.30 | 12x |
+## Results (SIFT, 100,000 vectors, 1,000 queries, recall@10)
+Measured single-threaded on 13th Gen Intel(R) Core(TM) i5-1334U, 15Gi RAM available to WSL.
+
+| Method | Recall@10 | Latency (ms) | Speedup | Build (s) | Memory (MB) |
+|---|---|---|---|---|---|
+| Brute force | 1.000 | 17.82 | 1x | 0.2 | 68 |
+| HNSW (efSearch=50) | 0.979 | 0.50 | 36x | 144 | 84 |
+| HNSW (efSearch=100) | 0.996 | 1.23 | 14x | 144 | 84 |
+| IVF (nprobe=20) | 0.975 | 1.57 | 11x | 11 | 75 |
+| IVF (nprobe=50) | 0.998 | 3.45 | 5x | 11 | 75 |
 
 ![Recall vs latency](results/recall_latency_100000.png)
 
