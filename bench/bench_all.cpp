@@ -1,34 +1,15 @@
-#include <chrono>
 #include <cmath>
-#include <fstream>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <fstream>
+#include "common.hpp"
 #include "hnsw.hpp"
 #include "ivf.hpp"
 #include "vector_store.hpp"
 
-using Clock = std::chrono::steady_clock;
 using Results = std::vector<std::pair<float, uint64_t>>;
-
-std::vector<std::vector<float>> readVecs(const std::string& path, size_t limit) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) throw std::runtime_error("cannot open " + path);
-    std::vector<std::vector<float>> rows;
-    int dim;
-    while (rows.size() < limit && in.read(reinterpret_cast<char*>(&dim), 4)) {
-        std::vector<float> row(dim);
-        in.read(reinterpret_cast<char*>(row.data()), dim * 4);
-        rows.push_back(row);
-    }
-    return rows;
-}
-
-double seconds(Clock::time_point start) {
-    return std::chrono::duration<double>(Clock::now() - start).count();
-}
 
 int main(int argc, char** argv) {
     const size_t N = argc > 1 ? std::stoul(argv[1]) : 10000;

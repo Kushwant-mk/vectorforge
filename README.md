@@ -30,6 +30,8 @@ tar -xzf sift.tar.gz && cd ..
 ./build/test_basic       # metrics, top-K edge cases, bad input
 ./build/test_bulk        # bulk insert matches one-by-one insert
 ./build/test_save_load   # saved index gives the same results
+./build/test_distance    # AVX2 distances match a simple loop
+ctest --test-dir build   # run all tests
 ```
 
 ## Benchmarks

@@ -7,38 +7,23 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# the library: brute force, HNSW and IVF
 add_library(vf src/vector_store.cpp src/hnsw.cpp src/ivf.cpp)
 target_include_directories(vf PUBLIC include)
 target_compile_options(vf PUBLIC -Wall -Wextra -march=native)
 
-add_executable(vectorforge src/main.cpp)
-target_link_libraries(vectorforge vf)
-
-add_executable(bench_bf bench/bench_bruteforce.cpp)
-target_link_libraries(bench_bf vf)
-
-add_executable(bench_hnsw bench/bench_hnsw.cpp)
-target_link_libraries(bench_hnsw vf)
-
-add_executable(bench_ivf bench/bench_ivf.cpp)
-target_link_libraries(bench_ivf vf)
-
-add_executable(bench_all bench/bench_all.cpp)
-target_link_libraries(bench_all vf)
-
-add_executable(test_save_load tests/test_save_load.cpp)
-target_link_libraries(test_save_load vf)
-
-add_executable(test_bulk tests/test_bulk.cpp)
-target_link_libraries(test_bulk vf)
-
+# benchmarks and demo
+foreach(name bench_all bench_params)
+  add_executable(${name} bench/${name}.cpp)
+  target_link_libraries(${name} vf)
+endforeach()
 add_executable(search_server app/search_server.cpp)
 target_link_libraries(search_server vf)
-add_executable(test_basic tests/test_basic.cpp)
-target_link_libraries(test_basic vf)
 
-add_executable(bench_params bench/bench_params.cpp)
-target_link_libraries(bench_params vf)
-
-add_executable(test_distance tests/test_distance.cpp)
-target_link_libraries(test_distance vf)
+# tests: run with  ctest --test-dir build
+enable_testing()
+foreach(name test_basic test_distance test_bulk test_save_load)
+  add_executable(${name} tests/${name}.cpp)
+  target_link_libraries(${name} vf)
+  add_test(NAME ${name} COMMAND ${name})
+endforeach()
