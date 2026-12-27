@@ -31,3 +31,6 @@ target_link_libraries(test_save_load vf)
 
 add_executable(test_bulk tests/test_bulk.cpp)
 target_link_libraries(test_bulk vf)
+
+add_executable(search_server app/search_server.cpp)
+target_link_libraries(search_server vf)
