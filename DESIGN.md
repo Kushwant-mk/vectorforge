@@ -42,6 +42,7 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 | C++17 | control over memory layout and speed |
 | One flat array for vectors | contiguous memory, fewer cache misses |
 | HNSW and IVF both | graph and clustering approaches can be compared |
+| AVX2 + FMA distance functions | 16 floats per loop step; plain C++ is used without AVX2 |
 | Visit stamps in HNSW | avoids building a hash set on every layer search |
 | Fixed random seeds | same results on every run |
 | Defaults M=16, efConstruction=200 | common values; checked in the parameter experiments below |

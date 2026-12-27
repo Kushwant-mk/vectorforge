@@ -39,3 +39,6 @@ target_link_libraries(test_basic vf)
 
 add_executable(bench_params bench/bench_params.cpp)
 target_link_libraries(bench_params vf)
+
+add_executable(test_distance tests/test_distance.cpp)
+target_link_libraries(test_distance vf)
