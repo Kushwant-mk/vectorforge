@@ -65,11 +65,13 @@ Measured single-threaded on 13th Gen Intel(R) Core(TM) i5-1334U, 15Gi RAM availa
 
 | Method | Recall@10 | Latency (ms) | Speedup | Build (s) | Memory (MB) |
 |---|---|---|---|---|---|
-| Brute force | 1.000 | 17.82 | 1x | 0.2 | 68 |
-| HNSW (efSearch=50) | 0.979 | 0.50 | 36x | 144 | 84 |
-| HNSW (efSearch=100) | 0.996 | 1.23 | 14x | 144 | 84 |
-| IVF (nprobe=20) | 0.975 | 1.57 | 11x | 11 | 75 |
-| IVF (nprobe=50) | 0.998 | 3.45 | 5x | 11 | 75 |
+| Brute force | 1.000 | 10.99 | 1x | 0.1 | 68 |
+| HNSW (efSearch=50) | 0.979 | 0.31 | 35x | 80 | 84 |
+| HNSW (efSearch=100) | 0.996 | 0.48 | 23x | 80 | 84 |
+| IVF (nprobe=20) | 0.975 | 0.69 | 16x | 2.5 | 75 |
+| IVF (nprobe=50) | 0.998 | 1.93 | 6x | 2.5 | 75 |
+
+All methods use AVX2 distance functions, including brute force.
 
 ![Recall vs latency](results/recall_latency_100000.png)
 
