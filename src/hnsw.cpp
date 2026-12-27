@@ -6,28 +6,18 @@
 #include <queue>
 #include <sstream>
 #include <stdexcept>
+#include "distance.hpp"
 
 HNSW::HNSW(size_t dim, Metric metric, size_t M, size_t efConstruction)
-    : dim_(dim), M_(M), efConstruction_(efConstruction), metric_(metric) {}
+    : dim_(dim), M_(M), efConstruction_(efConstruction), metric_(metric) {
+    if (dim == 0) throw std::invalid_argument("dim must be positive");
+    if (M < 2) throw std::invalid_argument("M must be at least 2");
+}
 
 size_t HNSW::size() const { return ids_.size(); }
 
-static void normalise(std::vector<float>& x) {
-    float sum = 0;
-    for (float val : x) sum += val * val;
-    float len = std::sqrt(sum);
-    if (len > 0)
-        for (float& val : x) val /= len;
-}
-
 float HNSW::distance(const float* a, const float* b) const {
-    float d = 0;
-    if (metric_ == Metric::L2) {
-        for (size_t j = 0; j < dim_; j++) d += (a[j] - b[j]) * (a[j] - b[j]);
-        return d;
-    }
-    for (size_t j = 0; j < dim_; j++) d -= a[j] * b[j];
-    return metric_ == Metric::Cosine ? d + 1 : d;
+    return metricDistance(metric_, a, b, dim_);
 }
 
 int HNSW::randomLevel() {
@@ -93,8 +83,9 @@ std::vector<int> HNSW::selectNeighbours(const std::vector<Pair>& candidates, siz
 
 void HNSW::add(uint64_t id, const std::vector<float>& v) {
     if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
+    if (!seen_.insert(id).second) throw std::invalid_argument("duplicate id");
     std::vector<float> x = v;
-    if (metric_ == Metric::Cosine) normalise(x);
+    if (metric_ == Metric::Cosine) normaliseVector(x);
 
     int node = static_cast<int>(ids_.size());
     int level = randomLevel();
@@ -146,7 +137,7 @@ std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q
                                                      size_t k, size_t efSearch) const {
     if (q.size() != dim_) throw std::invalid_argument("wrong dimension");
     std::vector<float> x = q;
-    if (metric_ == Metric::Cosine) normalise(x);
+    if (metric_ == Metric::Cosine) normaliseVector(x);
     if (entry_ < 0) return {};  // empty index
 
     // greedy walk down to layer 1
@@ -244,6 +235,7 @@ HNSW HNSW::load(const std::string& path) {
 
     index.data_ = readVector<float>(in);
     index.ids_ = readVector<uint64_t>(in);
+    index.seen_.insert(index.ids_.begin(), index.ids_.end());
     index.links_.resize(index.ids_.size());
     for (auto& node : index.links_) {
         node.resize(readValue<uint64_t>(in));

@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
         index.train(base);
         for (size_t i = 0; i < base.size(); i++) index.add(i, base[i]);
         double build = seconds(start);
-        for (size_t nprobe : {1, 2, 5, 10, 20})
+        for (size_t nprobe : {1, 2, 5, 10, 20, 50})
             measure("ivf", nprobe, build, index.memoryBytes(),
                     [&](const std::vector<float>& q) { return index.search(q, K, nprobe); });
     }

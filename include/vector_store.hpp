@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,9 @@ public:
         if (ids.size() != vectors.size()) throw std::invalid_argument("ids and vectors differ in count");
         for (const auto& v : vectors)  // check everything before changing anything
             if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
+        std::unordered_set<uint64_t> fresh;
+        for (uint64_t id : ids)
+            if (seen_.count(id) || !fresh.insert(id).second) throw std::invalid_argument("duplicate id");
         if (ids_.empty()) {  // first load: allocate memory once
             data_.reserve(vectors.size() * dim_);
             ids_.reserve(vectors.size());
@@ -25,8 +29,9 @@ public:
     // returns (distance, id), closest first
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q, size_t k) const;
     size_t size() const;
-    size_t memoryBytes() const {  // heap memory allocated for vectors and ids
-        return data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t);
+    size_t memoryBytes() const {  // vectors, ids and (approximately) the id set
+        return data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +
+               seen_.bucket_count() * sizeof(void*) + seen_.size() * 2 * sizeof(void*);
     }
 
 private:
@@ -34,4 +39,5 @@ private:
     Metric metric_;
     std::vector<float> data_;      // all vectors, back to back
     std::vector<uint64_t> ids_;
+    std::unordered_set<uint64_t> seen_;  // rejects duplicate ids
 };

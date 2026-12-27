@@ -73,8 +73,6 @@ Full numbers are in `results/`.
 - Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.
 - No deletion or updates.
 - Only HNSW can be saved and loaded.
-- `VectorStore` and HNSW do not yet reject duplicate ids.
 - IVF builds its clusters with L2 even when the metric is cosine or dot.
-- The brute-force loop checks the metric for every component, which may slow the baseline and so inflate speedups.
 - No quantization or metadata filtering.
 - Not yet measured at 1 million vectors.

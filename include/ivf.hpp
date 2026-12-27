@@ -18,6 +18,9 @@ public:
         if (ids.size() != vectors.size()) throw std::invalid_argument("ids and vectors differ in count");
         for (const auto& v : vectors)  // check everything before changing anything
             if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
+        std::unordered_set<uint64_t> fresh;
+        for (uint64_t id : ids)
+            if (seen_.count(id) || !fresh.insert(id).second) throw std::invalid_argument("duplicate id");
         if (centres_.empty()) train(vectors);  // first batch also builds the clusters
         for (size_t i = 0; i < ids.size(); i++) add(ids[i], vectors[i]);
     }
