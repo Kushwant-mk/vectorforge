@@ -6,7 +6,7 @@ A vector search engine written from scratch in C++17, built for ACM IIT Roorkee 
 - Cosine similarity, Euclidean distance and dot product
 - Exact (brute-force) Top-K search
 - HNSW with the diverse neighbour-selection heuristic, plus save/load
-- IVF with its own k-means
+- IVF with its own k-means, plus save/load
 - Bulk insertion; duplicate ids and wrong dimensions are rejected
 - Demo: search 20,000 machine learning papers by meaning
 

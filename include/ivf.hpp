@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -27,6 +28,8 @@ public:
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t nprobe) const;
     size_t size() const;
+    void save(const std::string& path) const;
+    static IVF load(const std::string& path);
     size_t memoryBytes() const {  // centres, lists and (approximately) the id set
         size_t bytes = centres_.capacity() * sizeof(float);
         for (const auto& list : listData_) bytes += list.capacity() * sizeof(float);

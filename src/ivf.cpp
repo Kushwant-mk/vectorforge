@@ -1,9 +1,11 @@
 #include "ivf.hpp"
 #include <algorithm>
+#include <fstream>
 #include <numeric>
 #include <queue>
 #include <random>
 #include <stdexcept>
+#include "binary_io.hpp"
 #include "distance.hpp"
 
 IVF::IVF(size_t dim, Metric metric, size_t nlist)
@@ -117,4 +119,43 @@ std::vector<std::pair<float, uint64_t>> IVF::search(const std::vector<float>& q,
     }
     std::reverse(out.begin(), out.end());  // closest first
     return out;
+}
+
+static const uint32_t kMagic = 0x31465649;  // "IVF1": identifies our files
+
+void IVF::save(const std::string& path) const {
+    std::ofstream out(path, std::ios::binary);
+    if (!out) throw std::runtime_error("cannot write " + path);
+
+    writeValue(out, kMagic);
+    writeValue<uint64_t>(out, dim_);
+    writeValue<uint64_t>(out, nlist_);
+    writeValue<int32_t>(out, static_cast<int32_t>(metric_));
+    writeVector(out, centres_);  // empty if not trained yet
+    for (size_t c = 0; c < nlist_; c++) {
+        writeVector(out, listData_[c]);
+        writeVector(out, listIds_[c]);
+    }
+    out.flush();
+    if (!out) throw std::runtime_error("failed while writing " + path);
+}
+
+IVF IVF::load(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("cannot open " + path);
+    if (readValue<uint32_t>(in) != kMagic)
+        throw std::runtime_error(path + " is not an IVF index");
+
+    size_t dim = readValue<uint64_t>(in);
+    size_t nlist = readValue<uint64_t>(in);
+    Metric metric = static_cast<Metric>(readValue<int32_t>(in));
+
+    IVF index(dim, metric, nlist);
+    index.centres_ = readVector<float>(in);
+    for (size_t c = 0; c < nlist; c++) {
+        index.listData_[c] = readVector<float>(in);
+        index.listIds_[c] = readVector<uint64_t>(in);
+        index.seen_.insert(index.listIds_[c].begin(), index.listIds_[c].end());
+    }
+    return index;
 }

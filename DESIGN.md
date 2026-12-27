@@ -35,6 +35,8 @@ A layered graph. Every node is on layer 0 and each higher layer holds fewer node
 ### IVF
 k-means splits the vectors into `nlist` clusters. It trains on a random sample of `50 * nlist` vectors for 10 iterations and restarts empty clusters at a random point. A search ranks the cluster centres and scans only the closest `nprobe` lists.
 
+**Save/load:** IVF files store the parameters, cluster centres and every list. The id set is rebuilt on load.
+
 ## Design decisions
 
 | Decision | Reason |
@@ -116,7 +118,6 @@ The same settings can differ in latency between the two benchmark programs; timi
 ## Limitations
 - Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.
 - No deletion or updates.
-- Only HNSW can be saved and loaded.
 - IVF builds its clusters with L2 even when the metric is cosine or dot.
 - No quantization or metadata filtering.
 - Not yet measured at 1 million vectors.

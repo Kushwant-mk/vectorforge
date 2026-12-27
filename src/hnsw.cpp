@@ -6,6 +6,7 @@
 #include <queue>
 #include <sstream>
 #include <stdexcept>
+#include "binary_io.hpp"
 #include "distance.hpp"
 
 HNSW::HNSW(size_t dim, Metric metric, size_t M, size_t efConstruction)
@@ -155,34 +156,6 @@ std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q
         out.push_back({found[i].first, ids_[found[i].second]});
     }
     return out;
-}
-
-// helpers: raw binary read/write of plain values and vectors
-template <class T>
-static void writeValue(std::ofstream& out, const T& value) {
-    out.write(reinterpret_cast<const char*>(&value), sizeof(T));
-}
-
-template <class T>
-static void writeVector(std::ofstream& out, const std::vector<T>& v) {
-    writeValue<uint64_t>(out, v.size());
-    out.write(reinterpret_cast<const char*>(v.data()), v.size() * sizeof(T));
-}
-
-template <class T>
-static T readValue(std::ifstream& in) {
-    T value{};
-    if (!in.read(reinterpret_cast<char*>(&value), sizeof(T)))
-        throw std::runtime_error("index file is truncated");
-    return value;
-}
-
-template <class T>
-static std::vector<T> readVector(std::ifstream& in) {
-    std::vector<T> v(readValue<uint64_t>(in));
-    if (!in.read(reinterpret_cast<char*>(v.data()), v.size() * sizeof(T)))
-        throw std::runtime_error("index file is truncated");
-    return v;
 }
 
 static const uint32_t kMagic = 0x57534E48;  // "HNSW": identifies our files
