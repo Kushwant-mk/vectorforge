@@ -38,6 +38,7 @@ python3 -m venv .venv && source .venv/bin/activate   # needs python3-venv
 pip install matplotlib
 for n in 1000 10000 100000; do ./build/bench_all $n; done
 python3 bench/plot.py
+./build/bench_params 100000 && python3 bench/plot_params.py   # M, efConstruction, nlist
 ```
 
 ## Demo: research paper search

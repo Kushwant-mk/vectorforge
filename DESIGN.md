@@ -44,8 +44,8 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 | HNSW and IVF both | graph and clustering approaches can be compared |
 | Visit stamps in HNSW | avoids building a hash set on every layer search |
 | Fixed random seeds | same results on every run |
-| Defaults M=16, efConstruction=200 | common starting values; not yet swept |
-| `nlist = sqrt(N)` in benchmarks | balances centre ranking against list scanning |
+| Defaults M=16, efConstruction=200 | common values; checked in the parameter experiments below |
+| `nlist = sqrt(N)` in benchmarks | fast queries without a long k-means (see experiments) |
 
 ## Complexity
 
@@ -69,6 +69,48 @@ SIFT, 128 dimensions, L2, 1,000 queries, recall@10.
 - Raising `efSearch` or `nprobe` buys recall with latency.
 
 Latencies are from one machine and move between runs. Full numbers are in `results/`.
+
+## Parameter experiments
+SIFT, 100,000 vectors, 1,000 queries. Run `./build/bench_params 100000` to repeat.
+
+**HNSW `M`** (`efConstruction=200`, `efSearch=50`)
+
+| M | Recall@10 | Latency (ms) | Build (s) | Memory (MB) |
+|---|---|---|---|---|
+| 8 | 0.943 | 0.38 | 95 | 65 |
+| 16 | 0.979 | 0.63 | 112 | 69 |
+| 32 | 0.989 | 0.67 | 147 | 72 |
+
+More links give higher recall at the same `efSearch`, but cost build time and memory. At equal recall the latencies are close (about 0.996: 0.86 ms for M=8 and 0.80 ms for M=16), so M=16 is a middle choice.
+
+![M](results/param_M.png)
+
+**HNSW `efConstruction`** (`M=16`, `efSearch=50`)
+
+| efConstruction | Recall@10 | Build (s) |
+|---|---|---|
+| 50 | 0.961 | 34 |
+| 100 | 0.973 | 63 |
+| 200 | 0.979 | 112 |
+| 400 | 0.982 | 207 |
+
+Returns shrink quickly: going from 200 to 400 almost doubles build time for 0.003 more recall. 100 is a good choice when build time matters.
+
+![efConstruction](results/param_efConstruction.png)
+
+**IVF `nlist`** (settings that reach about 0.975 recall or more)
+
+| nlist | nprobe | Recall@10 | Latency (ms) | Build (s) |
+|---|---|---|---|---|
+| 100 | 10 | 0.976 | 1.95 | 2 |
+| 316 | 20 | 0.975 | 1.33 | 10 |
+| 1000 | 50 | 0.983 | 1.34 | 77 |
+
+With few clusters each list is long, so queries are slow. With many clusters k-means takes much longer and more lists must be probed. `nlist=316`, about `sqrt(N)`, is the best balance of these three.
+
+![nlist](results/param_nlist.png)
+
+Memory here is lower than in the main benchmark because bulk insert reserves space once, while one-by-one insert leaves spare capacity.
 
 ## Limitations
 - Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.
