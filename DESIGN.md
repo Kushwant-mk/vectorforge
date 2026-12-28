@@ -54,7 +54,7 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 | Visit stamps in HNSW | avoids building a hash set on every layer search |
 | Fixed random seeds | same results on every run |
 | Defaults M=16, efConstruction=200 | common values; checked in the parameter experiments below |
-| `nlist = sqrt(N)` in benchmarks | compromise between query time and k-means time (see experiments) |
+| `nlist = sqrt(N)` in benchmarks | balances query time and k-means time (see experiments) |
 
 ## Complexity
 
@@ -71,9 +71,9 @@ k-means costs O(iterations * 50 * nlist * nlist * d). The IVF query estimate ass
 ## What the benchmarks show
 SIFT, 128 dimensions, L2, 1,000 queries, recall@10.
 
-- At 100,000 vectors HNSW (`efSearch=50`) reaches recall 0.979 at 0.31 ms; IVF (`nprobe=20`) reaches 0.975 at 0.69 ms; brute force takes 10.99 ms.
-- Near-exact recall costs more: HNSW reaches 0.996 at 0.48 ms, IVF 0.998 at 1.93 ms.
-- HNSW pays for this with a longer build: 80 s against 2.5 s for IVF, and 84 MB against 75 MB.
+- At 100,000 vectors HNSW (`efSearch=50`) reaches recall 0.979 at 0.37 ms; IVF (`nprobe=20`) reaches 0.975 at 1.04 ms; brute force takes 9.75 ms.
+- Near-exact recall costs more: HNSW reaches 0.996 at 0.52 ms, IVF 0.998 at 1.94 ms.
+- HNSW pays for this with a longer build: 77 s against 1.8 s for IVF, and 85 MB against 76 MB.
 - At 1,000 vectors an approximate index matters little: HNSW with `efSearch=200` is slower than brute force.
 - Raising `efSearch` or `nprobe` buys recall with latency.
 
@@ -86,11 +86,11 @@ SIFT, 100,000 vectors, 1,000 queries. Run `./build/bench_params 100000` to repea
 
 | M | Recall@10 | Latency (ms) | Build (s) | Memory (MB) |
 |---|---|---|---|---|
-| 8 | 0.943 | 0.19 | 67 | 65 |
-| 16 | 0.979 | 0.26 | 89 | 69 |
-| 32 | 0.989 | 0.44 | 94 | 72 |
+| 8 | 0.943 | 0.24 | 67 | 66 |
+| 16 | 0.979 | 0.33 | 83 | 70 |
+| 32 | 0.989 | 0.35 | 85 | 73 |
 
-More links give higher recall at the same `efSearch`, but cost query time and memory. At about 0.996 recall, M=16 takes 0.52 ms (`efSearch=100`) and M=8 takes 0.71 ms (`efSearch=200`), so M=16 is a good middle choice.
+More links give higher recall at the same `efSearch`, but cost build time and memory. M=16 gains a lot of recall over M=8, while M=32 adds only 0.01 more, so M=16 is a good middle choice.
 
 ![M](results/param_M.png)
 
@@ -98,12 +98,12 @@ More links give higher recall at the same `efSearch`, but cost query time and me
 
 | efConstruction | Recall@10 | Build (s) |
 |---|---|---|
-| 50 | 0.961 | 23 |
-| 100 | 0.973 | 44 |
-| 200 | 0.979 | 89 |
-| 400 | 0.982 | 160 |
+| 50 | 0.961 | 19 |
+| 100 | 0.973 | 37 |
+| 200 | 0.979 | 83 |
+| 400 | 0.982 | 145 |
 
-Returns shrink quickly: going from 200 to 400 adds 80% more build time for 0.003 more recall. 100 is a good choice when build time matters.
+Returns shrink quickly: going from 200 to 400 adds 75% more build time for 0.003 more recall. 100 is a good choice when build time matters.
 
 ![efConstruction](results/param_efConstruction.png)
 
@@ -111,11 +111,11 @@ Returns shrink quickly: going from 200 to 400 adds 80% more build time for 0.003
 
 | nlist | nprobe | Recall@10 | Latency (ms) | Build (s) |
 |---|---|---|---|---|
-| 100 | 10 | 0.976 | 1.41 | 0.5 |
-| 316 | 20 | 0.975 | 0.90 | 2 |
-| 1000 | 50 | 0.983 | 0.71 | 17 |
+| 100 | 10 | 0.976 | 1.11 | 0.4 |
+| 316 | 20 | 0.975 | 0.70 | 1.7 |
+| 1000 | 50 | 0.983 | 0.70 | 12 |
 
-With few clusters each list is long, so queries are slow. 1000 clusters gave the fastest queries here but took about 9 times longer to build than 316. `nlist=316`, about `sqrt(N)`, is a compromise between query time and build time.
+With few clusters each list is long, so queries are slower. 1000 clusters queried about as fast as 316 but took 7 times longer to build. `nlist=316`, about `sqrt(N)`, is the best balance of these three.
 
 ![nlist](results/param_nlist.png)
 
