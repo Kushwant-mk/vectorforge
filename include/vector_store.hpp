@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -32,10 +33,18 @@ public:
     // exact Top-K among the ids for which allow(id) is true
     std::vector<std::pair<float, uint64_t>> searchFiltered(
         const std::vector<float>& q, size_t k, const std::function<bool(uint64_t)>& allow) const;
+    // delete a vector; returns false if the id is not there
+    bool remove(uint64_t id);
+    // replace the vector stored under an existing id
+    void update(uint64_t id, const std::vector<float>& v) {
+        if (v.size() != dim_) throw std::invalid_argument("wrong dimension");  // before removing
+        if (!remove(id)) throw std::invalid_argument("unknown id");
+        add(id, v);
+    }
     size_t size() const;
     size_t memoryBytes() const {  // vectors, ids and (approximately) the id set
         return data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +
-               seen_.bucket_count() * sizeof(void*) + seen_.size() * 2 * sizeof(void*);
+               seen_.bucket_count() * sizeof(void*) + seen_.size() * 3 * sizeof(void*);
     }
 
 private:
@@ -43,5 +52,5 @@ private:
     Metric metric_;
     std::vector<float> data_;      // all vectors, back to back
     std::vector<uint64_t> ids_;
-    std::unordered_set<uint64_t> seen_;  // rejects duplicate ids
+    std::unordered_map<uint64_t, size_t> seen_;  // id -> position in ids_
 };

@@ -40,6 +40,9 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 ### Metadata filtering
 `searchFiltered` takes a function that says which ids are allowed. Brute force skips the others before computing distances. HNSW searches, drops the others, and repeats with a 4 times larger candidate list until k remain or everything was examined.
 
+### Delete and update
+`remove(id)` and `update(id, vector)` work on all three indexes. Brute force and IVF move the last vector of the array or list into the gap. HNSW only marks the node as deleted: its links are still used to travel through the graph, but it is never returned. An update is a remove followed by an add.
+
 ## Design decisions
 
 | Decision | Reason |
@@ -120,7 +123,7 @@ The same settings can differ in latency between the two benchmark programs; timi
 
 ## Limitations
 - Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.
-- No deletion or updates.
+- Deleted HNSW nodes stay in the graph, so memory is not freed and searches slow down after many deletions. Rebuild the index to reclaim it.
 - IVF builds its clusters with L2 even when the metric is cosine or dot.
 - No quantization.
 - Filtering searches wider until it has k matches, so a rare filter makes HNSW much slower than brute force.

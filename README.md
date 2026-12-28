@@ -9,6 +9,7 @@ A vector search engine written from scratch in C++17, built for ACM IIT Roorkee 
 - IVF with its own k-means, plus save/load
 - Bulk insertion; duplicate ids and wrong dimensions are rejected
 - Metadata filtering (brute force and HNSW)
+- Delete and update of vectors in all three indexes
 - Demo: search 20,000 machine learning papers by meaning
 
 Architecture, design decisions, complexity and limitations are in [DESIGN.md](DESIGN.md).
@@ -32,6 +33,7 @@ tar -xzf sift.tar.gz && cd ..
 ./build/test_bulk        # bulk insert matches one-by-one insert
 ./build/test_save_load   # saved index gives the same results
 ./build/test_distance    # AVX2 distances match a simple loop
+./build/test_delete      # delete and update
 ctest --test-dir build   # run all tests
 ```
 

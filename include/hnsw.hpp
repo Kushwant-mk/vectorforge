@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <stdexcept>
+#include <unordered_map>
 #include <unordered_set>
 #include <random>
 #include <string>
@@ -43,11 +44,19 @@ public:
             if (kept.size() == k || ef >= size()) return kept;
         }
     }
+    // delete a vector; returns false if the id is not there
+    bool remove(uint64_t id);
+    // replace the vector stored under an existing id
+    void update(uint64_t id, const std::vector<float>& v) {
+        if (v.size() != dim_) throw std::invalid_argument("wrong dimension");  // before removing
+        if (!remove(id)) throw std::invalid_argument("unknown id");
+        add(id, v);
+    }
     size_t size() const;
     size_t memoryBytes() const {  // vectors, ids, graph links and visit marks
         size_t bytes = data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +
-                       visited_.capacity() * sizeof(uint32_t) + links_.capacity() * sizeof(links_[0]);
-        bytes += seen_.bucket_count() * sizeof(void*) + seen_.size() * 2 * sizeof(void*);
+                       visited_.capacity() * sizeof(uint32_t) + deleted_.capacity() + links_.capacity() * sizeof(links_[0]);
+        bytes += seen_.bucket_count() * sizeof(void*) + seen_.size() * 3 * sizeof(void*);
         for (const auto& node : links_) {
             bytes += node.capacity() * sizeof(std::vector<int>);
             for (const auto& layer : node) bytes += layer.capacity() * sizeof(int);
@@ -69,7 +78,8 @@ private:
     Metric metric_;
     std::vector<float> data_;
     std::vector<uint64_t> ids_;
-    std::unordered_set<uint64_t> seen_;  // rejects duplicate ids
+    std::unordered_map<uint64_t, int> seen_;  // live ids -> node
+    std::vector<char> deleted_;               // deleted_[node] is 1 once removed
     std::vector<std::vector<std::vector<int>>> links_;  // [node][layer]
     int entry_ = -1;
     int maxLevel_ = -1;

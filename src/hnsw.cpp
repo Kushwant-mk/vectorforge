@@ -15,7 +15,16 @@ HNSW::HNSW(size_t dim, Metric metric, size_t M, size_t efConstruction)
     if (M < 2) throw std::invalid_argument("M must be at least 2");
 }
 
-size_t HNSW::size() const { return ids_.size(); }
+size_t HNSW::size() const { return seen_.size(); }  // live vectors only
+
+// the node stays in the graph, so paths through it keep working
+bool HNSW::remove(uint64_t id) {
+    auto found = seen_.find(id);
+    if (found == seen_.end()) return false;
+    deleted_[found->second] = 1;
+    seen_.erase(found);
+    return true;
+}
 
 float HNSW::distance(const float* a, const float* b) const {
     return metricDistance(metric_, a, b, dim_);
@@ -84,12 +93,14 @@ std::vector<int> HNSW::selectNeighbours(const std::vector<Pair>& candidates, siz
 
 void HNSW::add(uint64_t id, const std::vector<float>& v) {
     if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
-    if (!seen_.insert(id).second) throw std::invalid_argument("duplicate id");
+    if (seen_.count(id)) throw std::invalid_argument("duplicate id");
     std::vector<float> x = v;
     if (metric_ == Metric::Cosine) normaliseVector(x);
 
     int node = static_cast<int>(ids_.size());
     int level = randomLevel();
+    seen_[id] = node;
+    deleted_.push_back(0);
     data_.insert(data_.end(), x.begin(), x.end());
     ids_.push_back(id);
     links_.emplace_back(level + 1);  // one empty list per layer
@@ -147,18 +158,19 @@ std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q
         cur = searchLayer(x.data(), cur, 1, layer)[0].second;
     }
 
-    // wider search on the bottom layer
-    size_t ef = std::max({efSearch, k, size_t(1)});
-    std::vector<Pair> found = searchLayer(x.data(), cur, ef, 0);
-
-    std::vector<std::pair<float, uint64_t>> out;
-    for (size_t i = 0; i < std::min(k, found.size()); i++) {
-        out.push_back({found[i].first, ids_[found[i].second]});
+    // wider search on the bottom layer, leaving out deleted nodes; if that
+    // leaves fewer than k results, search again with twice as many candidates
+    size_t wanted = std::min(k, size());
+    for (size_t ef = std::max({efSearch, k, size_t(1)});; ef *= 2) {
+        std::vector<std::pair<float, uint64_t>> out;
+        for (const auto& [d, node] : searchLayer(x.data(), cur, ef, 0))
+            if (out.size() < wanted && !deleted_[node]) out.push_back({d, ids_[node]});
+        if (out.size() == wanted || ef >= ids_.size()) return out;
     }
-    return out;
 }
 
-static const uint32_t kMagic = 0x57534E48;  // "HNSW": identifies our files
+static const uint32_t kMagic = 0x32534E48;     // "HNS2": identifies our files
+static const uint32_t kOldMagic = 0x57534E48;  // files saved before deletion existed
 
 void HNSW::save(const std::string& path) const {
     std::ofstream out(path, std::ios::binary);
@@ -184,6 +196,7 @@ void HNSW::save(const std::string& path) const {
         writeValue<uint64_t>(out, node.size());
         for (const auto& layer : node) writeVector(out, layer);
     }
+    writeVector(out, deleted_);
     out.flush();
     if (!out) throw std::runtime_error("failed while writing " + path);
 }
@@ -191,7 +204,8 @@ void HNSW::save(const std::string& path) const {
 HNSW HNSW::load(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("cannot open " + path);
-    if (readValue<uint32_t>(in) != kMagic)
+    uint32_t magic = readValue<uint32_t>(in);
+    if (magic != kMagic && magic != kOldMagic)
         throw std::runtime_error(path + " is not an HNSW index");
 
     size_t dim = readValue<uint64_t>(in);
@@ -208,11 +222,14 @@ HNSW HNSW::load(const std::string& path) {
 
     index.data_ = readVector<float>(in);
     index.ids_ = readVector<uint64_t>(in);
-    index.seen_.insert(index.ids_.begin(), index.ids_.end());
     index.links_.resize(index.ids_.size());
     for (auto& node : index.links_) {
         node.resize(readValue<uint64_t>(in));
         for (auto& layer : node) layer = readVector<int>(in);
     }
+    index.deleted_ = magic == kMagic ? readVector<char>(in)
+                                     : std::vector<char>(index.ids_.size(), 0);
+    for (size_t node = 0; node < index.ids_.size(); node++)
+        if (!index.deleted_[node]) index.seen_[index.ids_[node]] = static_cast<int>(node);
     return index;
 }

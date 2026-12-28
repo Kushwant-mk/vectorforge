@@ -78,13 +78,32 @@ void IVF::train(const std::vector<std::vector<float>>& vectors, size_t iteration
 void IVF::add(uint64_t id, const std::vector<float>& v) {
     if (centres_.empty()) throw std::logic_error("call train() first");
     if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
-    if (!seen_.insert(id).second) throw std::invalid_argument("duplicate id");
+    if (seen_.count(id)) throw std::invalid_argument("duplicate id");
 
     std::vector<float> x = v;
     if (metric_ == Metric::Cosine) normaliseVector(x);
     size_t c = nearestCentre(x.data());
+    seen_[id] = c;
     listData_[c].insert(listData_[c].end(), x.begin(), x.end());
     listIds_[c].push_back(id);
+}
+
+// find the id in its list and move the last entry of that list into the gap
+bool IVF::remove(uint64_t id) {
+    auto found = seen_.find(id);
+    if (found == seen_.end()) return false;
+    std::vector<uint64_t>& ids = listIds_[found->second];
+    std::vector<float>& data = listData_[found->second];
+    size_t gap = std::find(ids.begin(), ids.end(), id) - ids.begin();
+    size_t last = ids.size() - 1;
+    if (gap != last) {
+        std::copy(data.begin() + last * dim_, data.end(), data.begin() + gap * dim_);
+        ids[gap] = ids[last];
+    }
+    data.resize(last * dim_);
+    ids.pop_back();
+    seen_.erase(found);
+    return true;
 }
 
 std::vector<std::pair<float, uint64_t>> IVF::search(const std::vector<float>& q,
@@ -155,7 +174,7 @@ IVF IVF::load(const std::string& path) {
     for (size_t c = 0; c < nlist; c++) {
         index.listData_[c] = readVector<float>(in);
         index.listIds_[c] = readVector<uint64_t>(in);
-        index.seen_.insert(index.listIds_[c].begin(), index.listIds_[c].end());
+        for (uint64_t id : index.listIds_[c]) index.seen_[id] = c;
     }
     return index;
 }

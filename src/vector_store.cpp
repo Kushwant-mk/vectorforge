@@ -10,11 +10,27 @@ size_t VectorStore::size() const { return ids_.size(); }
 
 void VectorStore::add(uint64_t id, const std::vector<float>& v) {
     if (v.size() != dim_) throw std::invalid_argument("wrong dimension");
-    if (!seen_.insert(id).second) throw std::invalid_argument("duplicate id");
+    if (!seen_.emplace(id, ids_.size()).second) throw std::invalid_argument("duplicate id");
     std::vector<float> x = v;
     if (metric_ == Metric::Cosine) normaliseVector(x);
     data_.insert(data_.end(), x.begin(), x.end());
     ids_.push_back(id);
+}
+
+// move the last vector into the gap, so the array stays without holes
+bool VectorStore::remove(uint64_t id) {
+    auto found = seen_.find(id);
+    if (found == seen_.end()) return false;
+    size_t gap = found->second, last = ids_.size() - 1;
+    if (gap != last) {
+        std::copy(data_.begin() + last * dim_, data_.end(), data_.begin() + gap * dim_);
+        ids_[gap] = ids_[last];
+        seen_[ids_[gap]] = gap;
+    }
+    data_.resize(last * dim_);
+    ids_.pop_back();
+    seen_.erase(id);
+    return true;
 }
 
 std::vector<std::pair<float, uint64_t>> VectorStore::search(const std::vector<float>& q, size_t k) const {

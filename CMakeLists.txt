@@ -22,7 +22,7 @@ target_link_libraries(search_server vf)
 
 # tests: run with  ctest --test-dir build
 enable_testing()
-foreach(name test_basic test_distance test_bulk test_save_load)
+foreach(name test_basic test_distance test_bulk test_save_load test_delete)
   add_executable(${name} tests/${name}.cpp)
   target_link_libraries(${name} vf)
   add_test(NAME ${name} COMMAND ${name})

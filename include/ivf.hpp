@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -27,6 +28,14 @@ public:
     }
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t nprobe) const;
+    // delete a vector; returns false if the id is not there
+    bool remove(uint64_t id);
+    // replace the vector stored under an existing id
+    void update(uint64_t id, const std::vector<float>& v) {
+        if (v.size() != dim_) throw std::invalid_argument("wrong dimension");  // before removing
+        if (!remove(id)) throw std::invalid_argument("unknown id");
+        add(id, v);
+    }
     size_t size() const;
     void save(const std::string& path) const;
     static IVF load(const std::string& path);
@@ -34,7 +43,7 @@ public:
         size_t bytes = centres_.capacity() * sizeof(float);
         for (const auto& list : listData_) bytes += list.capacity() * sizeof(float);
         for (const auto& list : listIds_) bytes += list.capacity() * sizeof(uint64_t);
-        bytes += seen_.bucket_count() * sizeof(void*) + seen_.size() * 2 * sizeof(void*);
+        bytes += seen_.bucket_count() * sizeof(void*) + seen_.size() * 3 * sizeof(void*);
         return bytes;
     }
 
@@ -46,5 +55,5 @@ private:
     std::vector<float> centres_;                  // nlist_ centres, back to back
     std::vector<std::vector<float>> listData_;    // vectors of each cluster
     std::vector<std::vector<uint64_t>> listIds_;  // their ids
-    std::unordered_set<uint64_t> seen_;           // rejects duplicate ids
+    std::unordered_map<uint64_t, size_t> seen_;   // id -> cluster it is in
 };
