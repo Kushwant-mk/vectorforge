@@ -37,6 +37,9 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 
 **Save/load:** IVF files store the parameters, cluster centres and every list. The id set is rebuilt on load.
 
+### Metadata filtering
+`searchFiltered` takes a function that says which ids are allowed. Brute force skips the others before computing distances. HNSW searches, drops the others, and repeats with a 4 times larger candidate list until k remain or everything was examined.
+
 ## Design decisions
 
 | Decision | Reason |
@@ -119,5 +122,6 @@ The same settings can differ in latency between the two benchmark programs; timi
 - Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.
 - No deletion or updates.
 - IVF builds its clusters with L2 even when the metric is cosine or dot.
-- No quantization or metadata filtering.
+- No quantization.
+- Filtering searches wider until it has k matches, so a rare filter makes HNSW much slower than brute force.
 - Not yet measured at 1 million vectors.

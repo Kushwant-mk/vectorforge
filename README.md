@@ -8,6 +8,7 @@ A vector search engine written from scratch in C++17, built for ACM IIT Roorkee 
 - HNSW with the diverse neighbour-selection heuristic, plus save/load
 - IVF with its own k-means, plus save/load
 - Bulk insertion; duplicate ids and wrong dimensions are rejected
+- Metadata filtering (brute force and HNSW)
 - Demo: search 20,000 machine learning papers by meaning
 
 Architecture, design decisions, complexity and limitations are in [DESIGN.md](DESIGN.md).
@@ -49,7 +50,7 @@ Uses the pretrained model `all-MiniLM-L6-v2` for embeddings (384 dimensions). Th
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install sentence-transformers datasets
 python3 app/prepare.py   # download and embed 20,000 papers (once)
-python3 app/search.py    # type a question
+python3 app/search.py    # type a question, or: question | word  (title filter)
 ```
 The first search run builds the index and saves it in `data/papers/`.
 

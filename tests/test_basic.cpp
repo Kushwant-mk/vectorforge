@@ -55,6 +55,22 @@ int main() {
     }
     check(throws([] { HNSW bad(2, Metric::L2, 1); }), "M < 2 rejected");
 
+    // filtered search: points on a line, only some ids allowed
+    VectorStore line(1, Metric::L2);
+    HNSW lineGraph(1, Metric::L2);
+    for (int i = 0; i < 2000; i++) {
+        line.add(i, {float(i)});
+        lineGraph.add(i, {float(i)});
+    }
+    auto even = [](uint64_t id) { return id % 2 == 0; };
+    auto one = [](uint64_t id) { return id == 1999; };  // far from the query
+    auto none = [](uint64_t) { return false; };
+    auto exact = line.searchFiltered({10.2f}, 3, even);
+    check(exact.size() == 3 && exact[0].second == 10 && exact[1].second == 12, "exact filter");
+    check(lineGraph.searchFiltered({10.2f}, 3, 10, even) == exact, "HNSW filter matches exact");
+    check(lineGraph.searchFiltered({10.2f}, 3, 10, one).size() == 1, "rare match is still found");
+    check(lineGraph.searchFiltered({10.2f}, 3, 10, none).empty(), "no match gives nothing");
+
     if (failures == 0) std::cout << "PASS: basic\n";
     return failures == 0 ? 0 : 1;
 }

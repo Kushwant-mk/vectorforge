@@ -1,6 +1,8 @@
 #pragma once
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <stdexcept>
 #include <unordered_set>
 #include <random>
@@ -29,6 +31,18 @@ public:
     }
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t efSearch) const;
+    // Top-K among the ids for which allow(id) is true: search, drop the rest,
+    // and search wider until k are left or everything has been looked at
+    std::vector<std::pair<float, uint64_t>> searchFiltered(
+        const std::vector<float>& q, size_t k, size_t efSearch,
+        const std::function<bool(uint64_t)>& allow) const {
+        for (size_t ef = std::max({efSearch, k, size_t(1)});; ef *= 4) {
+            std::vector<std::pair<float, uint64_t>> kept;
+            for (const auto& r : search(q, ef, ef))
+                if (kept.size() < k && allow(r.second)) kept.push_back(r);
+            if (kept.size() == k || ef >= size()) return kept;
+        }
+    }
     size_t size() const;
     size_t memoryBytes() const {  // vectors, ids, graph links and visit marks
         size_t bytes = data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +

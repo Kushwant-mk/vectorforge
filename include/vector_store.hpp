@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <stdexcept>
 #include <unordered_set>
 #include <utility>
@@ -28,6 +29,9 @@ public:
     }
     // returns (distance, id), closest first
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q, size_t k) const;
+    // exact Top-K among the ids for which allow(id) is true
+    std::vector<std::pair<float, uint64_t>> searchFiltered(
+        const std::vector<float>& q, size_t k, const std::function<bool(uint64_t)>& allow) const;
     size_t size() const;
     size_t memoryBytes() const {  // vectors, ids and (approximately) the id set
         return data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +

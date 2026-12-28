@@ -18,12 +18,18 @@ void VectorStore::add(uint64_t id, const std::vector<float>& v) {
 }
 
 std::vector<std::pair<float, uint64_t>> VectorStore::search(const std::vector<float>& q, size_t k) const {
+    return searchFiltered(q, k, [](uint64_t) { return true; });
+}
+
+std::vector<std::pair<float, uint64_t>> VectorStore::searchFiltered(
+    const std::vector<float>& q, size_t k, const std::function<bool(uint64_t)>& allow) const {
     if (q.size() != dim_) throw std::invalid_argument("wrong dimension");
     std::vector<float> x = q;
     if (metric_ == Metric::Cosine) normaliseVector(x);
 
     std::priority_queue<std::pair<float, uint64_t>> heap;  // farthest on top
     for (size_t i = 0; i < size(); i++) {
+        if (!allow(ids_[i])) continue;  // skip before doing any maths
         const float* v = &data_[i * dim_];
         float d = metricDistance(metric_, x.data(), v, dim_);
         heap.push({d, ids_[i]});

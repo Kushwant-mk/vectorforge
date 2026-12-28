@@ -1,5 +1,6 @@
 // Paper search backend: reads query vectors from stdin, prints the closest papers.
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <fstream>
@@ -42,6 +43,21 @@ static HNSW openIndex(const std::vector<uint64_t>& ids, const std::vector<std::v
     return index;
 }
 
+static std::string lower(std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// lower-case titles, one per paper (the metadata we filter on)
+static std::vector<std::string> readTitles(const std::string& path) {
+    std::ifstream in(path);
+    if (!in) throw std::runtime_error("cannot open " + path);
+    std::vector<std::string> titles;
+    std::string line;
+    while (std::getline(in, line)) titles.push_back(lower(line.substr(0, line.find('\t'))));
+    return titles;
+}
+
 static double millisecondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
@@ -56,19 +72,26 @@ int main() {
         VectorStore exact(dim, Metric::Cosine);  // brute force, for comparison
         exact.addBatch(ids, data);
         HNSW index = openIndex(ids, data);
+        std::vector<std::string> titles = readTitles("data/papers/papers.tsv");
+        if (titles.size() != data.size()) throw std::runtime_error("papers.tsv does not match the vectors");
         std::cout << "READY " << dim << std::endl;
 
         std::vector<float> query(dim);
-        while (true) {
+        std::string word;  // title filter, "-" means no filter
+        while (std::cin >> word) {
             for (float& x : query)
                 if (!(std::cin >> x)) return 0;  // input closed
 
+            auto allow = [&](uint64_t id) {
+                return word == "-" || titles[id].find(lower(word)) != std::string::npos;
+            };
+
             auto start = std::chrono::steady_clock::now();
-            auto found = index.search(query, kTop, 100);
+            auto found = index.searchFiltered(query, kTop, 100, allow);
             double hnswMs = millisecondsSince(start);
 
             start = std::chrono::steady_clock::now();
-            auto truth = exact.search(query, kTop);
+            auto truth = exact.searchFiltered(query, kTop, allow);
             double exactMs = millisecondsSince(start);
 
             size_t same = 0;
@@ -80,6 +103,7 @@ int main() {
             for (const auto& [distance, id] : found) std::cout << id << ' ' << 1 - distance << '\n';
             std::cout.flush();
         }
+        return 0;  // input closed
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << '\n';
         return 1;

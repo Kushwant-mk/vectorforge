@@ -17,17 +17,22 @@ def main():
 
     while True:
         try:
-            query = input("\nSearch (empty line to quit): ").strip()
+            line = input("\nSearch (add '| word' to filter titles, empty to quit): ")
         except (EOFError, KeyboardInterrupt):
             break
+        query, _, word = line.partition("|")
+        query = query.strip()
+        word = (word.split() or ["-"])[0]  # one word; "-" means no filter
         if not query:
             break
 
         vector = model.encode(query)
-        server.stdin.write(" ".join(str(float(x)) for x in vector) + "\n")
+        server.stdin.write(word + " " + " ".join(str(float(x)) for x in vector) + "\n")
         server.stdin.flush()
 
         count, same, hnsw_ms, exact_ms = server.stdout.readline().split()
+        if count == "0":
+            print("No paper title contains that word.")
         for rank in range(1, int(count) + 1):
             paper_id, score = server.stdout.readline().split()
             title, abstract = papers[int(paper_id)]
