@@ -43,7 +43,7 @@ ctest --test-dir build   # run all tests
 ```bash
 python3 -m venv .venv && source .venv/bin/activate   # needs python3-venv
 pip install matplotlib
-for n in 1000 10000 100000; do ./build/bench_all $n; done
+for n in 1000 10000 100000 1000000; do ./build/bench_all $n; done
 python3 bench/plot.py
 ./build/bench_params 100000 && python3 bench/plot_params.py   # M, efConstruction, nlist
 ./build/bench_threads 100000   # queries per second by thread count
@@ -80,6 +80,8 @@ Measured single-threaded on 13th Gen Intel(R) Core(TM) i5-1334U, 15Gi RAM availa
 | IVF (nprobe=50) | 0.998 | 1.94 | 5x | 1.8 | 76 |
 
 All methods use AVX2 distance functions, including brute force. Latencies vary by up to about 1.5 times between runs; recall does not.
+
+At 1,000,000 vectors, HNSW (`efSearch=50`) takes 0.47 ms at recall 0.941, 221x faster than brute force (104.2 ms). Details are in [DESIGN.md](DESIGN.md).
 
 ![Recall vs latency](results/recall_latency_100000.png)
 

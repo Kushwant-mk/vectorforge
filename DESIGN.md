@@ -43,6 +43,16 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 ### Parallel queries
 `searchBatch` splits the queries between threads. The graph is only read, and each thread keeps its own visit marks.
 
+Measured with `bench_threads` on 100,000 vectors (`efSearch=50`, 10,000 queries):
+
+| Threads | Queries per second | Speedup |
+|---|---|---|
+| 1 | 3748 | 1.0x |
+| 2 | 8469 | 2.3x |
+| 4 | 13521 | 3.6x |
+| 8 | 17638 | 4.7x |
+
+
 ## Design decisions
 
 | Decision | Reason |
@@ -121,10 +131,24 @@ With few clusters each list is long, so queries are slower. 1000 clusters querie
 
 The same settings can differ in latency between the two benchmark programs; timings move between runs. Memory here is lower than in the main benchmark because bulk insert reserves space once, while one-by-one insert leaves spare capacity.
 
+## One million vectors
+Full SIFT1M, 128 dimensions, recall@10, single-threaded queries.
+
+| Method | Recall@10 | Latency (ms) | Speedup | Build (s) | Memory (MB) |
+|---|---|---|---|---|---|
+| Brute force | 1.000 | 104.2 | 1x | 1.9 | 554 |
+| HNSW (efSearch=50) | 0.941 | 0.47 | 221x | 1255 | 714 |
+| HNSW (efSearch=200) | 0.996 | 1.70 | 61x | 1255 | 714 |
+| IVF (nprobe=20) | 0.943 | 2.43 | 43x | 42 | 751 |
+| IVF (nprobe=50) | 0.991 | 5.65 | 18x | 42 | 751 |
+
+Going from 100,000 to 1,000,000 vectors, brute force became about 11 times slower. At `efSearch=50`, HNSW latency grew from 0.37 to 0.47 ms but recall fell from 0.979 to 0.941, so a larger index needs a larger `efSearch`. The price of HNSW is its build time of about 21 minutes.
+
+![1M](results/recall_latency_1000000.png)
+
 ## Limitations
 - Only HNSW queries run in parallel; building is single-threaded. Searching while another thread adds or removes is not safe.
 - Deleted HNSW nodes use memory until `compact()` rebuilds the graph, which costs as much as building it.
 - IVF clusters with L2. This suits L2 and cosine (vectors are normalised) but not dot product.
 - No quantization.
 - A rare filter falls back to comparing every matching vector, so it pays for the failed graph search too.
-- Not yet measured at 1 million vectors.
