@@ -10,6 +10,7 @@ A vector search engine written from scratch in C++17, built for ACM IIT Roorkee 
 - Bulk insertion; duplicate ids and wrong dimensions are rejected
 - Metadata filtering (brute force and HNSW)
 - Delete and update of vectors in all three indexes
+- Parallel HNSW queries and graph compaction
 - Demo: search 20,000 machine learning papers by meaning
 
 Architecture, design decisions, complexity and limitations are in [DESIGN.md](DESIGN.md).
@@ -34,6 +35,7 @@ tar -xzf sift.tar.gz && cd ..
 ./build/test_save_load   # saved index gives the same results
 ./build/test_distance    # AVX2 distances match a simple loop
 ./build/test_delete      # delete and update
+./build/test_parallel    # threads, rare filter, compact
 ctest --test-dir build   # run all tests
 ```
 
@@ -44,6 +46,7 @@ pip install matplotlib
 for n in 1000 10000 100000; do ./build/bench_all $n; done
 python3 bench/plot.py
 ./build/bench_params 100000 && python3 bench/plot_params.py   # M, efConstruction, nlist
+./build/bench_threads 100000   # queries per second by thread count
 ```
 
 ## Demo: research paper search

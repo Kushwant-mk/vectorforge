@@ -32,18 +32,18 @@ public:
     }
     std::vector<std::pair<float, uint64_t>> search(const std::vector<float>& q,
                                                    size_t k, size_t efSearch) const;
-    // Top-K among the ids for which allow(id) is true: search, drop the rest,
-    // and search wider until k are left or everything has been looked at
+    // Top-K among the ids for which allow(id) is true. Tries the graph first; if
+    // too few matches come back (a rare filter), compares every allowed vector
     std::vector<std::pair<float, uint64_t>> searchFiltered(
         const std::vector<float>& q, size_t k, size_t efSearch,
-        const std::function<bool(uint64_t)>& allow) const {
-        for (size_t ef = std::max({efSearch, k, size_t(1)});; ef *= 4) {
-            std::vector<std::pair<float, uint64_t>> kept;
-            for (const auto& r : search(q, ef, ef))
-                if (kept.size() < k && allow(r.second)) kept.push_back(r);
-            if (kept.size() == k || ef >= size()) return kept;
-        }
-    }
+        const std::function<bool(uint64_t)>& allow) const;
+    // many queries at once, shared between threads (0 = one per CPU thread).
+    // Do not add or remove while this is running.
+    std::vector<std::vector<std::pair<float, uint64_t>>> searchBatch(
+        const std::vector<std::vector<float>>& queries, size_t k, size_t efSearch,
+        size_t threads = 0) const;
+    // rebuild the graph without deleted nodes, to free their memory
+    void compact();
     // delete a vector; returns false if the id is not there
     bool remove(uint64_t id);
     // replace the vector stored under an existing id
@@ -53,9 +53,9 @@ public:
         add(id, v);
     }
     size_t size() const;
-    size_t memoryBytes() const {  // vectors, ids, graph links and visit marks
+    size_t memoryBytes() const {  // vectors, ids and graph links
         size_t bytes = data_.capacity() * sizeof(float) + ids_.capacity() * sizeof(uint64_t) +
-                       visited_.capacity() * sizeof(uint32_t) + deleted_.capacity() + links_.capacity() * sizeof(links_[0]);
+                       deleted_.capacity() + links_.capacity() * sizeof(links_[0]);
         bytes += seen_.bucket_count() * sizeof(void*) + seen_.size() * 3 * sizeof(void*);
         for (const auto& node : links_) {
             bytes += node.capacity() * sizeof(std::vector<int>);
@@ -84,8 +84,4 @@ private:
     int entry_ = -1;
     int maxLevel_ = -1;
     std::mt19937 rng_{42};  // fixed seed: reproducible results
-
-    // node i was visited in the current search if visited_[i] == stamp_
-    mutable std::vector<uint32_t> visited_;
-    mutable uint32_t stamp_ = 0;
 };

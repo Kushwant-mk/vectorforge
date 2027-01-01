@@ -38,10 +38,10 @@ k-means splits the vectors into `nlist` clusters. It trains on a random sample o
 **Save/load:** IVF files store the parameters, cluster centres and every list. The id set is rebuilt on load.
 
 ### Metadata filtering
-`searchFiltered` takes a function that says which ids are allowed. Brute force skips the others before computing distances. HNSW searches, drops the others, and repeats with a 4 times larger candidate list until k remain or everything was examined.
+`searchFiltered` takes a function that says which ids are allowed. Brute force skips the others before computing distances. HNSW searches the graph and drops the others; if fewer than k remain, it compares the query with every allowed vector.
 
-### Delete and update
-`remove(id)` and `update(id, vector)` work on all three indexes. Brute force and IVF move the last vector of the array or list into the gap. HNSW only marks the node as deleted: its links are still used to travel through the graph, but it is never returned. An update is a remove followed by an add.
+### Parallel queries
+`searchBatch` splits the queries between threads. The graph is only read, and each thread keeps its own visit marks.
 
 ## Design decisions
 
@@ -122,9 +122,9 @@ With few clusters each list is long, so queries are slower. 1000 clusters querie
 The same settings can differ in latency between the two benchmark programs; timings move between runs. Memory here is lower than in the main benchmark because bulk insert reserves space once, while one-by-one insert leaves spare capacity.
 
 ## Limitations
-- Single-threaded. HNSW `search` is not thread-safe because the visit stamps are shared.
-- Deleted HNSW nodes stay in the graph, so memory is not freed and searches slow down after many deletions. Rebuild the index to reclaim it.
-- IVF builds its clusters with L2 even when the metric is cosine or dot.
+- Only HNSW queries run in parallel; building is single-threaded. Searching while another thread adds or removes is not safe.
+- Deleted HNSW nodes use memory until `compact()` rebuilds the graph, which costs as much as building it.
+- IVF clusters with L2. This suits L2 and cosine (vectors are normalised) but not dot product.
 - No quantization.
-- Filtering searches wider until it has k matches, so a rare filter makes HNSW much slower than brute force.
+- A rare filter falls back to comparing every matching vector, so it pays for the failed graph search too.
 - Not yet measured at 1 million vectors.

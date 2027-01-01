@@ -6,6 +6,7 @@
 #include <queue>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
 #include "binary_io.hpp"
 #include "distance.hpp"
 
@@ -39,12 +40,16 @@ int HNSW::randomLevel() {
 std::vector<HNSW::Pair> HNSW::searchLayer(const float* q, int entry,
                                           size_t ef, int layer) const {
     auto dist = [&](int i) { return distance(q, &data_[i * dim_]); };
-    visited_.resize(ids_.size(), 0);
-    if (++stamp_ == 0) {  // counter wrapped around: reset the marks
-        std::fill(visited_.begin(), visited_.end(), 0);
-        stamp_ = 1;
+    // node i was visited in this search if visited[i] == stamp. Each thread has
+    // its own copy, so searches can run at the same time
+    static thread_local std::vector<uint32_t> visited;
+    static thread_local uint32_t stamp = 0;
+    if (visited.size() < ids_.size()) visited.resize(ids_.size(), 0);
+    if (++stamp == 0) {  // counter wrapped around: reset the marks
+        std::fill(visited.begin(), visited.end(), 0);
+        stamp = 1;
     }
-    visited_[entry] = stamp_;
+    visited[entry] = stamp;
     std::priority_queue<Pair, std::vector<Pair>, std::greater<Pair>> toVisit;
     std::priority_queue<Pair> best;
     float first = dist(entry);
@@ -57,8 +62,8 @@ std::vector<HNSW::Pair> HNSW::searchLayer(const float* q, int entry,
         if (d > best.top().first && best.size() >= ef) break;
 
         for (int nb : links_[node][layer]) {
-            if (visited_[nb] == stamp_) continue;  // already seen
-            visited_[nb] = stamp_;
+            if (visited[nb] == stamp) continue;  // already seen
+            visited[nb] = stamp;
             float nd = dist(nb);
             if (best.size() < ef || nd < best.top().first) {
                 toVisit.push({nd, nb});
@@ -167,6 +172,63 @@ std::vector<std::pair<float, uint64_t>> HNSW::search(const std::vector<float>& q
             if (out.size() < wanted && !deleted_[node]) out.push_back({d, ids_[node]});
         if (out.size() == wanted || ef >= ids_.size()) return out;
     }
+}
+
+std::vector<std::pair<float, uint64_t>> HNSW::searchFiltered(
+    const std::vector<float>& q, size_t k, size_t efSearch,
+    const std::function<bool(uint64_t)>& allow) const {
+    size_t ef = std::max({efSearch, k, size_t(1)});
+    std::vector<std::pair<float, uint64_t>> kept;
+    for (const auto& r : search(q, ef, ef))
+        if (kept.size() < k && allow(r.second)) kept.push_back(r);
+    if (kept.size() == k) return kept;
+
+    // too few matches among the candidates: check every allowed vector instead
+    std::vector<float> x = q;
+    if (metric_ == Metric::Cosine) normaliseVector(x);
+    std::priority_queue<std::pair<float, uint64_t>> heap;  // farthest on top
+    for (size_t node = 0; node < ids_.size(); node++) {
+        if (deleted_[node] || !allow(ids_[node])) continue;
+        heap.push({distance(x.data(), &data_[node * dim_]), ids_[node]});
+        if (heap.size() > k) heap.pop();
+    }
+    kept.clear();
+    while (!heap.empty()) {
+        kept.push_back(heap.top());
+        heap.pop();
+    }
+    std::reverse(kept.begin(), kept.end());  // closest first
+    return kept;
+}
+
+std::vector<std::vector<std::pair<float, uint64_t>>> HNSW::searchBatch(
+    const std::vector<std::vector<float>>& queries, size_t k, size_t efSearch,
+    size_t threads) const {
+    for (const auto& q : queries)  // check first: a thread must not throw
+        if (q.size() != dim_) throw std::invalid_argument("wrong dimension");
+    if (threads == 0) threads = std::max(1u, std::thread::hardware_concurrency());
+
+    std::vector<std::vector<std::pair<float, uint64_t>>> results(queries.size());
+    std::vector<std::thread> workers;
+    for (size_t t = 0; t < threads; t++) {
+        // thread t takes queries t, t + threads, t + 2 * threads, ...
+        workers.emplace_back([&, t] {
+            for (size_t i = t; i < queries.size(); i += threads)
+                results[i] = search(queries[i], k, efSearch);
+        });
+    }
+    for (auto& w : workers) w.join();
+    return results;
+}
+
+void HNSW::compact() {
+    HNSW fresh(dim_, metric_, M_, efConstruction_);
+    for (size_t node = 0; node < ids_.size(); node++) {
+        if (deleted_[node]) continue;
+        const float* v = &data_[node * dim_];
+        fresh.add(ids_[node], std::vector<float>(v, v + dim_));
+    }
+    *this = std::move(fresh);
 }
 
 static const uint32_t kMagic = 0x32534E48;     // "HNS2": identifies our files
